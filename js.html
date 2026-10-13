@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>閃購商城 - 購物網頁</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+
+  body {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    min-height: 100vh;
+    color: #fff;
+    overflow-x: hidden;
+  }
+
+  /* ===== 導覽列 ===== */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 40px;
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .logo { font-size: 26px; font-weight: bold; letter-spacing: 2px; }
+  .logo span { color: #e94560; }
+
+  .cart-icon {
+    position: relative;
+    font-size: 28px;
+    cursor: pointer;
+    padding: 8px 16px;
+    border-radius: 12px;
+    background: rgba(233,69,96,0.15);
+    border: 1px solid rgba(233,69,96,0.4);
+    transition: transform .2s;
+    user-select: none;
+  }
+  .cart-icon:hover { transform: scale(1.1); }
+  .cart-count {
+    position: absolute;
+    top: -8px; right: -8px;
+    background: #e94560;
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 12px rgba(233,69,96,.8);
+  }
+  @keyframes cartBounce {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.6); }
+    100% { transform: scale(1); }
+  }
+  .cart-count.bounce { animation: cartBounce .45s ease; }
+
+  /* ===== 商品區 ===== */
+  h2.page-title { text-align: center; margin: 36px 0 8px; font-size: 30px; }
+  p.page-sub { text-align: center; color: #a0a8c0; margin-bottom: 30px; }
+
+  .products {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 26px;
+    padding: 0 40px 60px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .card {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 18px;
+    padding: 20px;
+    text-align: center;
+    transition: transform .3s, box-shadow .3s;
+  }
+  .card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 15px 35px rgba(233,69,96,0.25);
+  }
+  .card .emoji {
+    font-size: 64px;
+    display: block;
+    margin-bottom: 12px;
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,.4));
+    transition: transform .4s;
+  }
+  .card:hover .emoji { transform: scale(1.15) rotate(-6deg); }
+
+  .card h3 { font-size: 18px; margin-bottom: 6px; }
+  .card .price { color: #e94560; font-size: 22px; font-weight: bold; margin: 8px 0 14px; }
+  .card .price small { font-size: 13px; color: #a0a8c0; text-decoration: line-through; margin-left: 6px; font-weight: normal; }
+
+  .add-btn {
+    background: linear-gradient(90deg, #e94560, #ff6b6b);
+    color: #fff;
+    border: none;
+    padding: 11px 22px;
+    border-radius: 30px;
+    font-size: 15px;
+    cursor: pointer;
+    font-weight: bold;
+    letter-spacing: 1px;
+    transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 4px 15px rgba(233,69,96,.4);
+  }
+  .add-btn:hover { transform: scale(1.06); box-shadow: 0 6px 20px rgba(233,69,96,.65); }
+  .add-btn:active { transform: scale(.94); }
+
+  .total-bar {
+    max-width: 1200px;
+    margin: 0 auto 50px;
+    padding: 0 40px;
+    text-align: center;
+    color: #a0a8c0;
+  }
+  .total-bar b { color: #ffd460; font-size: 20px; }
+
+  .toast {
+    position: fixed;
+    bottom: 40px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: linear-gradient(90deg, #e94560, #ff6b6b);
+    padding: 14px 30px;
+    border-radius: 40px;
+    font-weight: bold;
+    box-shadow: 0 8px 25px rgba(233,69,96,.5);
+    opacity: 0;
+    transition: all .4s cubic-bezier(.68,-0.55,.27,1.55);
+    z-index: 1000;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===== 全螢幕閃光 ===== */
+  #flash {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at var(--fx,50%) var(--fy,50%), rgba(255,255,255,.9), rgba(233,69,96,.4) 40%, transparent 70%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 998;
+  }
+  #flash.go { animation: flashAnim .5s ease-out; }
+  @keyframes flashAnim {
+    0% { opacity: 0; }
+    15% { opacity: .9; }
+    100% { opacity: 0; }
+  }
+
+  /* ===== 全螢幕衝擊波 ===== */
+  .shockwave {
+    position: fixed;
+    width: 20px; height: 20px;
+    border: 4px solid rgba(233,69,96,.9);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 997;
+    transform: translate(-50%,-50%);
+  }
+
+  /* 全螢幕彩帶畫布 */
+  #confettiCanvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡ 閃購<span>商城</span></div>
+  <div class="cart-icon" id="cartIcon">🛒<span class="cart-count" id="cartCount">0</span></div>
+</header>
+
+<h2 class="page-title">🔥 限時特惠專區</h2>
+<p class="page-sub">點擊「加入購物車」觸發全螢幕震撼特效！</p>
+
+<div class="products" id="products"></div>
+
+<div class="total-bar">目前購物車金額：<b id="totalPrice">NT$ 0</b></div>
+
+<div class="toast" id="toast">✅ 已成功加入購物車！</div>
+<div id="flash"></div>
+<canvas id="confettiCanvas"></canvas>
+
+<script>
+// ===== 商品資料 =====
+const products = [
+  { name: "無線藍牙耳機", price: 1299, old: 1999, icon: "🎧" },
+  { name: "智慧型手錶",   price: 2499, old: 3499, icon: "⌚" },
+  { name: "機械鍵盤",     price: 1899, old: 2599, icon: "⌨️" },
+  { name: "行動電源",     price:  699, old:  999, icon: "🔋" },
+  { name: "藍牙喇叭",     price:  999, old: 1499, icon: "🔊" },
+  { name: "電競滑鼠",     price:  799, old: 1199, icon: "🖱️" },
+  { name: "平板電腦",     price: 8999, old: 11900, icon: "📱" },
+  { name: "遊戲手把",     price: 1499, old: 2199, icon: "🎮" },
+];
+
+let cartCount = 0;
+let total = 0;
+
+// ===== 動態產生商品卡片 =====
+const container = document.getElementById("products");
+products.forEach((p, i) => {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `
+    <span class="emoji">${p.icon}</span>
+    <h3>${p.name}</h3>
+    <div class="price">NT$ ${p.price.toLocaleString()}<small>NT$ ${p.old.toLocaleString()}</small></div>
+    <button class="add-btn" data-index="${i}">加入購物車</button>
+  `;
+  container.appendChild(card);
+});
+
+// ===== 全螢幕彩帶粒子系統（Canvas）=====
+const canvas = document.getElementById("confettiCanvas");
+const ctx = canvas.getContext("2d");
+let particles = [];
+let confettiRunning = false;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+const CONFETTI_COLORS = ["#e94560","#ffd460","#4ecca3","#4aa8ff","#ff9ff3","#ffffff","#ff6b6b"];
+
+function spawnConfetti(x, y, count = 130) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 6 + Math.random() * 14;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 6,
+      size: 4 + Math.random() * 8,
+      color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+      rotation: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.3,
+      shape: Math.random() < 0.5 ? "rect" : "circle",
+      life: 1,
+      decay: 0.004 + Math.random() * 0.008,
+      gravity: 0.25 + Math.random() * 0.15
+    });
+  }
+  if (!confettiRunning) {
+    confettiRunning = true;
+    requestAnimationFrame(confettiLoop);
+  }
+}
+
+function confettiLoop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles = particles.filter(pt => pt.life > 0 && pt.y < canvas.height + 50);
+
+  for (const pt of particles) {
+    pt.vy += pt.gravity;
+    pt.vx *= 0.99;
+    pt.vy *= 0.99;
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    pt.rotation += pt.spin;
+    pt.life -= pt.decay;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(pt.life, 0);
+    ctx.translate(pt.x, pt.y);
+    ctx.rotate(pt.rotation);
+    ctx.fillStyle = pt.color;
+    if (pt.shape === "rect") {
+      ctx.fillRect(-pt.size / 2, -pt.size / 4, pt.size, pt.size / 2);
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, pt.size / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (particles.length > 0) {
+    requestAnimationFrame(confettiLoop);
+  } else {
+    confettiRunning = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+// ===== 全螢幕衝擊波（雙層擴散）=====
+function shockwave(x, y) {
+  for (let i = 0; i < 2; i++) {
+    const ring = document.createElement("div");
+    ring.className = "shockwave";
+    ring.style.left = x + "px";
+    ring.style.top = y + "px";
+    document.body.appendChild(ring);
+    ring.animate([
+      { width: "20px", height: "20px", opacity: 1, borderWidth: "6px" },
+      { width: (window.innerWidth * 1.4) + "px", height: (window.innerWidth * 1.4) + "px", opacity: 0, borderWidth: "1px" }
+    ], {
+      duration: 900 + i * 250,
+      delay: i * 120,
+      easing: "cubic-bezier(.1,.7,.3,1)"
+    }).onfinish = () => ring.remove();
+  }
+}
+
+// ===== 全螢幕閃光 =====
+function screenFlash(x, y) {
+  const flash = document.getElementById("flash");
+  flash.style.setProperty("--fx", (x / window.innerWidth * 100) + "%");
+  flash.style.setProperty("--fy", (y / window.innerHeight * 100) + "%");
+  flash.classList.remove("go");
+  void flash.offsetWidth;
+  flash.classList.add("go");
+}
+
+// ===== 點擊「加入購物車」→ 全螢幕特效 =====
+container.addEventListener("click", function(e) {
+  if (!e.target.classList.contains("add-btn")) return;
+
+  const btn = e.target;
+  const p = products[btn.dataset.index];
+
+  cartCount++;
+  total += p.price;
+  updateCart();
+
+  const r = btn.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+
+  spawnConfetti(cx, cy, 150);  // 🎊 全螢幕滿天彩帶
+  shockwave(cx, cy);           // 💫 全螢幕衝擊波
+  screenFlash(cx, cy);         // ⚡ 全螢幕閃光
+  showToast();                 // 🔔 成功提示
+
+  btn.textContent = "已加入 ✓";
+  setTimeout(() => btn.textContent = "加入購物車", 900);
+});
+
+// ===== 購物車數字更新 + 跳動 =====
+function updateCart() {
+  const countEl = document.getElementById("cartCount");
+  countEl.textContent = cartCount;
+  countEl.classList.remove("bounce");
+  void countEl.offsetWidth;
+  countEl.classList.add("bounce");
+
+  document.getElementById("totalPrice").textContent = "NT$ " + total.toLocaleString();
+}
+
+// ===== 成功提示 toast =====
+let toastTimer;
+function showToast() {
+  const toast = document.getElementById("toast");
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 1500);
+}
+</script>
+
+</body>
+</html>
